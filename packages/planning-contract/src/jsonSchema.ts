@@ -2,12 +2,16 @@
 // Copyright 2026 Protocol Wealth, LLC and contributors.
 
 /**
- * JSON-Schema (Draft 2020-12) for the PlanningContract — a faithful copy of the
- * canonical `nexus-core` `engine/planning/planning_contract.schema.json`.
+ * JSON-Schema (Draft 2020-12) for the PlanningContract: a structural copy of the
+ * canonical `nexus-core` `engine/planning/planning_contract.schema.json` (same
+ * keys, types and constraints; some description strings differ).
  *
- * Kept hand-mirrored (zero deps) so adopters/examiners can validate the wire
- * shape without the engine. The nexus-core `.json` is the cross-language source
- * of truth; if it changes, mirror it here and bump PLANNING_CONTRACT_VERSION.
+ * Kept hand-mirrored (zero deps) so the wire shape can be validated without the
+ * engine. The nexus-core `.json` is the cross-language source of truth; if it
+ * changes, mirror it here and bump PLANNING_CONTRACT_VERSION.
+ *
+ * `$id` is an identifier, the same string as in the nexus-core schema file. It
+ * is not a link: nothing is served at that address.
  */
 
 export const PLANNING_CONTRACT_JSON_SCHEMA = {
@@ -39,7 +43,7 @@ export const PLANNING_CONTRACT_JSON_SCHEMA = {
       type: "string",
       minLength: 1,
       description:
-        "Opaque case identifier. MUST NOT be identity-derived. The identity<->case_id mapping lives only in the application layer (pw-api), never here.",
+        "Opaque case identifier. MUST NOT be identity-derived. The identity<->case_id mapping lives only in the calling application, never here.",
     },
     tax_year: {
       type: "integer",

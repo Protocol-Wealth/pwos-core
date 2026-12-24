@@ -5,8 +5,9 @@
  *
  * Library-agnostic MCP (Model Context Protocol) tool definitions,
  * registry, tier classification, and response-filter pipeline. Ships
- * adapters to the Anthropic Messages API and exposes the primitives
- * other SDKs can plug into.
+ * one adapter (to the tool shape of the Anthropic Messages API, with no
+ * SDK dependency) and exposes the pieces another adapter can build on.
+ * It ships no server, no transport and no scanner for personal data.
  *
  * Quick start::
  *
@@ -33,8 +34,6 @@
  *     const anthropicTools = toAnthropicTools(
  *       registry.listForTier(ToolTier.ADVISOR),
  *     );
- *
- * Defensive patent: USPTO #64/034,215.
  */
 
 export const VERSION = "0.4.0";

@@ -49,22 +49,76 @@ export type { ConfirmAuthorization, ConfirmTokenStore, ConsumeResult } from "./c
 /**
  * Stable JSON: object keys sorted recursively so two semantically equal
  * payloads produce the same string regardless of key insertion order.
- * Arrays are NOT reordered — array order is semantic.
+ * Arrays are NOT reordered: array order is semantic.
  *
- * `null` and `undefined` both serialize to the literal `"null"` so the
- * caller can't distinguish them from the hash; this matches JSON's own
- * lossy treatment of `undefined` and keeps the gate's contract simple.
+ * The result is the same before and after a JSON round trip of the input:
+ *
+ * - a value with `toJSON()` is serialized as what that returns, so a `Date`
+ *   becomes its ISO string and two different dates differ;
+ * - an object key whose value is `undefined` is left out, and `undefined`
+ *   inside an array becomes `null`, as `JSON.stringify` does;
+ * - a top-level `undefined` serializes to the literal `"null"`;
+ * - `NaN` and infinite numbers serialize to `null`, as `JSON.stringify` does.
+ *
+ * Anything else that JSON cannot carry (`Map`, `Set`, class instances,
+ * functions, symbols, bigints) throws a `TypeError`. Such a value used to
+ * serialize as `{}`, which made different payloads hash the same.
  */
 export function stableJsonString(value: unknown): string {
-  if (value === null || value === undefined) return "null";
-  if (typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => stableJsonString(v)).join(",")}]`;
+  return serializeStable(value) ?? "null";
+}
+
+/**
+ * Returns the canonical string, or `undefined` for a value JSON leaves out
+ * (`undefined` itself, or a `toJSON()` that returns `undefined`).
+ */
+function serializeStable(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return "null";
+
+  switch (typeof value) {
+    case "string":
+    case "number":
+    case "boolean":
+      return JSON.stringify(value);
+    case "object":
+      break;
+    default:
+      throw new TypeError(
+        `stableJsonString cannot serialize a ${typeof value}; pass plain JSON data.`,
+      );
   }
+
+  const withToJson = value as { toJSON?: unknown };
+  if (typeof withToJson.toJSON === "function") {
+    const converted: unknown = withToJson.toJSON();
+    if (converted !== value) return serializeStable(converted);
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => serializeStable(item) ?? "null").join(",")}]`;
+  }
+
+  if (!isPlainObject(value)) {
+    const name = (value as object).constructor?.name ?? "non-plain object";
+    throw new TypeError(
+      `stableJsonString cannot serialize a ${name}; convert it to plain JSON data first.`,
+    );
+  }
+
   const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
-  const entries = keys.map((k) => `${JSON.stringify(k)}:${stableJsonString(obj[k])}`);
+  const entries: string[] = [];
+  for (const key of Object.keys(obj).sort()) {
+    const serialized = serializeStable(obj[key]);
+    if (serialized !== undefined) entries.push(`${JSON.stringify(key)}:${serialized}`);
+  }
   return `{${entries.join(",")}}`;
+}
+
+/** True for `{}`-style objects and `Object.create(null)`, from any realm. */
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
 function hashConfirmPayload(payload: unknown): string {

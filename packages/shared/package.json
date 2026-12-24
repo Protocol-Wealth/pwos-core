@@ -21,7 +21,6 @@
     "provenance",
     "hash-chain",
     "tamper-evident",
-    "sec-204-2",
     "ria"
   ],
   "type": "module",

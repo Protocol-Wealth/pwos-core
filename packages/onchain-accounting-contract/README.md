@@ -37,7 +37,7 @@ These versions are intentionally distinct:
 
 | Constant | Current | Meaning |
 |---|---:|---|
-| `VERSION` | `0.2.0` | npm package version; Changesets owns releases |
+| `VERSION` | `version` in `package.json` | npm package version; Changesets owns releases |
 | `ACCOUNTING_CONTRACT_VERSION` | `0.2.0` | Nexus request/response wire ABI |
 | `ACCOUNTING_METHOD_VERSION` | `2.0.0` | FIFO calculation methodology |
 | `ACCOUNTING_REPLAY_VERSION` | `1.0.0` | Report-window replay protocol |
@@ -47,10 +47,8 @@ that validation includes the exact `contractVersion` handshake. A contract
 change is a cross-repo event: update Nexus, this package, fixtures, and every
 consumer together.
 
-`0.2.0` is versioned and prepared as the first public npm release, promoted
-from the pre-release `0.1.0` source baseline. Maintainer-local npm publication
-and registry verification remain pending. The package version is independent
-of the Nexus wire version; both currently read `0.2.0` and may diverge later.
+`0.2.0` was the first public npm release (2026-07-17). The package version is
+independent of the Nexus wire version and the two have already diverged.
 `VERSION` is checked against the package manifest in CI and is updated by the
 Changesets version workflow.
 

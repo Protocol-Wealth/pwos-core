@@ -11,9 +11,8 @@
  * — any post-hoc edit to a sealed record breaks the recomputed hash and
  * `verifyChain` returns `{ valid: false, badIndex, badId, reason }`.
  *
- * Wiring this into the production audit trail (the private estate's
- * `audit_log` / `ai_audit_log` surface) is OUT OF SCOPE for this module.
- * See HANDOFF.md at the repo root.
+ * This module returns records; it stores nothing. Writing them to an audit
+ * trail is the caller's job and is out of scope here.
  */
 
 export {

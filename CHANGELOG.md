@@ -7,6 +7,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed (2026-12-24): the repository is cut down to five packages
+
+This repository is now "shared contracts and reference packages" for Protocol
+Wealth's own systems. It keeps `@protocolwealthos/shared`,
+`@protocolwealthos/planning-contract`,
+`@protocolwealthos/onchain-accounting-contract`,
+`@protocolwealthos/disclosure-card` and `@protocolwealthos/mcp-tools` (kept
+because two of the others depend on it).
+
+- Removed sixteen packages: `ai-guardrails`, `audit-log`, `auth`, `cache-keys`,
+  `compliance`, `crm`, `document-gen`, `email-archive`, `gcp-helpers`,
+  `holdings`, `ledger`, `onchain-sdk`, `pii-guard`, `security-headers`,
+  `webhooks`, `workflow-engine`. They remain on npm at their last published
+  versions and are no longer maintained. The last commit that contained their
+  source is `67503a108b15dd93922159effb45b1458a705ac9`.
+- Removed `apps/evals`, `examples/`, `HANDOFF.md` and the documents under
+  `docs/` that described the removed code (`CANONICAL-PATTERNS.md`,
+  `gcp-reference-architecture.md`, `three-tier-agent-memory-architecture.md`,
+  `pwos-smythos.md`, `agent-memory-landscape.md`, `attribution.md`,
+  `PW-PROV-001-FIG1.pdf`). `docs/publishing.md` stays.
+- Rewrote `README.md`, `NOTICE`, `THIRD_PARTY_LICENSES.md`, `SECURITY.md`,
+  `AGENTS.md`, `CONTRIBUTING.md` and the package READMEs to describe what is
+  in the repository now. `NOTICE` and `THIRD_PARTY_LICENSES.md` list only what
+  the five packages depend on (Zod). `SECURITY.md` no longer states response
+  or advisory times.
+- CI and the version workflow no longer start a Postgres service; only a
+  removed package used it.
+
+### Fixed (2026-12-24)
+
+- `@protocolwealthos/shared` `evaluateHitl`: approval is waived only for a
+  policy entry of the policy's own whose value is exactly `"optional"`. An
+  action class named like an inherited object property (`"constructor"`,
+  `"toString"`) or a misspelled policy value used to waive approval.
+- `@protocolwealthos/mcp-tools` tiers: an unknown tier is authorized for
+  nothing and the registry refuses to register it; a tool with no tier is
+  treated as `sensitive`. An unknown tier used to be callable by everyone.
+- `@protocolwealthos/mcp-tools` `piiRedactionFilter`: object and array results
+  are scanned (string values at any depth) and a value that cannot be scanned
+  is flagged with `meta.pii_unscanned`. Only string results used to be scanned.
+- `stableJsonString` in `@protocolwealthos/mcp-tools` and
+  `@protocolwealthos/shared`: a `Date` serializes as its ISO string, a key
+  whose value is `undefined` is left out, and a `Map`, `Set` or class instance
+  throws. Two payloads with different dates used to hash the same.
+- `@protocolwealthos/shared`: removed the root exports nothing used (a model
+  table with out-of-date prices, a default model constant, chat request
+  schemas and types).
+- License check (`.github/workflows/license-compliance.yml`): it now runs
+  `scripts/check-licenses.mjs`, an allow-list over the production dependencies
+  of every package. The previous check scanned only the workspace root and
+  could not fail.
+
+Each changed package has a changeset; the per-package `CHANGELOG.md` files
+get their entries when the next version PR is merged.
+
+### Security (2026-11-02): four fixes (#137, issues #125 to #128)
+
+- Four fixes in `pii-guard`, `mcp-tools`, `audit-log` and `ai-guardrails`. See
+  each package's `CHANGELOG.md`. The `mcp-tools` fix (version `0.4.0`) is a
+  breaking change to the confirmation gate.
+- As of 2026-12-24 these versions are not yet on npm. Three of the four
+  packages were removed from this repository on that date (see above); their
+  fixed source is in git history only.
+
+### Changed (2026-10-02): license (#129)
+
+- The repository is now MIT-0 OR Apache-2.0. Packages published to npm before
+  this date are Apache-2.0.
+
 ### Changed — repository agent instructions (2026-09-21)
 
 - Repository agent instructions now live in `AGENTS.md`. Root `CLAUDE.md` was
@@ -51,8 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   statement composition, approval, release, and retention remain consumer work.
 - Consumed the first-release minor Changeset, versioning package `0.2.0` from
   the pre-release `0.1.0` source baseline. Package semver and Nexus wire versions
-  are independent despite initially matching; maintainer-local npm publication
-  and registry verification remain pending.
+  are independent despite initially matching.
 
 ### Changed — repo audit, CI, and docs/state hardening (2026-07-01)
 

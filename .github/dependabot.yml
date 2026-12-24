@@ -9,9 +9,8 @@ version: 2
 # all still open a pull request. Malware alerts stay alerts; Dependabot
 # does not open pull requests for them, and they must not be auto-dismissed.
 #
-# Do not turn unattended merging back on. Review is in the session
-# (pw-governance DECISIONS.md, 2026-09-07, "Dependabot updates are reviewed
-# here, not in CI").
+# Do not turn unattended merging back on. Dependency updates are reviewed by
+# the maintainer, not merged by CI (maintainer decision, 2026-09-07).
 updates:
   - package-ecosystem: "npm"
     directory: "/"

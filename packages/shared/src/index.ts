@@ -4,27 +4,19 @@
 /**
  * @protocolwealthos/shared
  *
- * Internal shared types + two governance primitives.
+ * Two governance primitives, each also exported as its own entry point:
+ *   - `@protocolwealthos/shared/hitl`        fail-closed HITL (human-in-the-loop) gate
+ *   - `@protocolwealthos/shared/provenance`  SHA-256 hash-chained provenance records
  *
- * Two sub-paths are also exported as individual entrypoints:
- *   - `@protocolwealthos/shared/hitl`        — fail-closed HITL gate
- *   - `@protocolwealthos/shared/provenance`  — SHA-256 hash-chained provenance records
+ * The root entry exports those two namespaces and nothing else.
  *
- * The disclosure-card schema (formerly `@protocolwealthos/shared/disclosure`)
- * was promoted to its own focused package
- * (`@protocolwealthos/disclosure-card`) before first publish — the schema is
- * the flagship adoptable-standard artifact and earned its own surface.
+ * Each module is self-contained: it can be imported without the other and
+ * depends on no other `@protocolwealthos/*` package. Wiring them into an
+ * application (storage, routes, an approval workflow) is the caller's job.
  *
- * The HITL + provenance modules here are SELF-CONTAINED reference primitives:
- * each can be imported without pulling the other, neither depends on any
- * other `@protocolwealthos/*` package, neither imports private/production
- * code from elsewhere in the PW estate. Wiring them into a production audit
- * trail / tool orchestrator is HANDOFF.md territory.
+ * The disclosure-card schema is a separate package,
+ * `@protocolwealthos/disclosure-card`.
  */
-
-export * from './types.js';
-export * from './constants.js';
-export * from './validators.js';
 
 export * as hitl from './hitl/index.js';
 export * as provenance from './provenance/index.js';

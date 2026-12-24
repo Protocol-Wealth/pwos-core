@@ -126,12 +126,49 @@ describe("Tier", () => {
     ]);
   });
 
-  it("defaults missing tier to PUBLIC", () => {
+  it("treats a missing tier as the most restricted tier", () => {
     const tools: Array<{ name: string; tier?: ToolTier }> = [
       { name: "untiered" },
       { name: "adv", tier: ToolTier.ADVISOR },
     ];
-    expect(tierFilter(tools, ToolTier.PUBLIC).map((t) => t.name)).toEqual(["untiered"]);
+    expect(tierFilter(tools, ToolTier.PUBLIC).map((t) => t.name)).toEqual([]);
+    expect(tierFilter(tools, ToolTier.ADVISOR).map((t) => t.name)).toEqual(["adv"]);
+    expect(tierFilter(tools, ToolTier.SENSITIVE).map((t) => t.name)).toEqual(["untiered", "adv"]);
+
+    const r = new ToolRegistry();
+    r.register({ ...tool("untiered"), tier: undefined });
+    expect(r.listForTier(ToolTier.PUBLIC)).toHaveLength(0);
+    expect(r.listForTier(ToolTier.SENSITIVE)).toHaveLength(1);
+  });
+
+  // "SENSITIVE" is a misspelling: the enum value is lowercase "sensitive".
+  const misspelled = "SENSITIVE" as ToolTier;
+  const invented = "admin_only" as ToolTier;
+
+  it("an unknown tier is authorized for nothing, and nothing is authorized for it", () => {
+    expect(isAuthorizedFor(ToolTier.PUBLIC, invented)).toBe(false);
+    expect(isAuthorizedFor(ToolTier.SENSITIVE, misspelled)).toBe(false);
+    expect(isAuthorizedFor(misspelled, ToolTier.PUBLIC)).toBe(false);
+    expect(isAuthorizedFor(invented, invented)).toBe(false);
+  });
+
+  it("tierRank throws on an unknown tier instead of ranking it below PUBLIC", () => {
+    expect(() => tierRank(misspelled)).toThrow(RangeError);
+    expect(() => tierRank(undefined as unknown as ToolTier)).toThrow(RangeError);
+  });
+
+  it("tierFilter hides a tool with an unknown tier from every caller", () => {
+    const tools = [{ name: "typo", tier: misspelled }, { name: "pub", tier: ToolTier.PUBLIC }];
+    expect(tierFilter(tools, ToolTier.PUBLIC).map((t) => t.name)).toEqual(["pub"]);
+    expect(tierFilter(tools, ToolTier.SENSITIVE).map((t) => t.name)).toEqual(["pub"]);
+  });
+
+  it("the registry refuses to register or upsert a tool with an unknown tier", () => {
+    const r = new ToolRegistry();
+    expect(() => r.register(tool("typo", misspelled))).toThrow(RangeError);
+    expect(() => r.upsert(tool("typo", invented))).toThrow(RangeError);
+    expect(r.size).toBe(0);
+    expect(r.listForTier(ToolTier.PUBLIC)).toHaveLength(0);
   });
 });
 
@@ -168,6 +205,16 @@ describe("Filters", () => {
     expect(out.data).toBe("Rating: STRONG BUY");
   });
 
+  it("publicTierSanitizer treats an unknown caller tier as PUBLIC", async () => {
+    const filter = publicTierSanitizer(new Map([[/\bSTRONG BUY\b/g, "STRONG"]]));
+    const resp: ToolResult<string> = { tool: "x", ok: true, data: "Rating: STRONG BUY" };
+    const out = await applyFilters("x", resp, [filter], {
+      tier: "ADVISOR" as unknown as ToolTier,
+    });
+    expect(out.data).toBe("Rating: STRONG");
+    expect(out.meta?.public_tier_sanitized).toBe(true);
+  });
+
   it("piiRedactionFilter runs only for CLIENT_FILTERED tier", async () => {
     let scanCalls = 0;
     const scan = async (text: string) => {
@@ -187,6 +234,66 @@ describe("Filters", () => {
     expect(scanCalls).toBe(1);
     expect(out.data).toBe("client <ACCT> has $50k");
     expect(out.meta?.pii_redacted).toBe(true);
+  });
+
+  describe("piiRedactionFilter on object and array results", () => {
+    const SSN = /\d{3}-\d{2}-\d{4}/g;
+    const scan = async (text: string) => {
+      const sanitizedText = text.replace(SSN, "<SSN>");
+      return { sanitizedText, hasPII: sanitizedText !== text };
+    };
+    const clientFiltered = { tier: ToolTier.CLIENT_FILTERED };
+
+    it("redacts string leaves inside objects and arrays", async () => {
+      const data = {
+        ssn: "123-45-6789",
+        notes: ["call about 123-45-6789", 5, null],
+        nested: { memo: "nothing here", deeper: [{ id: "987-65-4321" }] },
+      };
+      const snapshot = JSON.stringify(data);
+      const resp: ToolResult = { tool: "f", ok: true, data };
+      const out = await applyFilters("f", resp, [piiRedactionFilter(scan)], clientFiltered);
+
+      expect(out.data).toEqual({
+        ssn: "<SSN>",
+        notes: ["call about <SSN>", 5, null],
+        nested: { memo: "nothing here", deeper: [{ id: "<SSN>" }] },
+      });
+      expect(out.meta?.pii_redacted).toBe(true);
+      expect(out.meta?.pii_unscanned).toBeUndefined();
+      // The caller's object is not edited in place.
+      expect(JSON.stringify(data)).toBe(snapshot);
+    });
+
+    it("returns an object result with no detections unchanged and unflagged", async () => {
+      const resp: ToolResult = { tool: "f", ok: true, data: { memo: "nothing here", n: [1, 2] } };
+      const out = await applyFilters("f", resp, [piiRedactionFilter(scan)], clientFiltered);
+      expect(out).toBe(resp);
+    });
+
+    it("flags values it cannot scan instead of passing them silently", async () => {
+      const data = {
+        ssn: "123-45-6789",
+        when: new Date("2026-01-01T00:00:00.000Z"),
+        byClient: new Map([["c1", "123-45-6789"]]),
+      };
+      const resp: ToolResult = { tool: "f", ok: true, data };
+      const out = await applyFilters("f", resp, [piiRedactionFilter(scan)], clientFiltered);
+      const result = out.data as typeof data;
+
+      expect(result.ssn).toBe("<SSN>");
+      expect(result.byClient).toBe(data.byClient);
+      expect(out.meta?.pii_redacted).toBe(true);
+      expect(out.meta?.pii_unscanned).toBe(true);
+    });
+
+    it("flags a result that refers to itself", async () => {
+      const data: Record<string, unknown> = { memo: "nothing here" };
+      data.self = data;
+      const resp: ToolResult = { tool: "f", ok: true, data };
+      const out = await applyFilters("f", resp, [piiRedactionFilter(scan)], clientFiltered);
+      expect(out.meta?.pii_unscanned).toBe(true);
+    });
   });
 
   it("observerFilter swallows errors", async () => {

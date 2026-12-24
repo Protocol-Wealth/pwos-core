@@ -1,11 +1,11 @@
 {
   "name": "pwos-core",
   "version": "0.1.0",
-  "description": "Open source compliance-first AI operating system for SEC-registered investment advisers",
+  "description": "Shared contracts and reference packages for Protocol Wealth's own systems",
   "private": true,
   "license": "MIT-0 OR Apache-2.0",
   "author": "Protocol Wealth, LLC <opensource@protocolwealthllc.com>",
-  "homepage": "https://pwos.app",
+  "homepage": "https://github.com/Protocol-Wealth/pwos-core#readme",
   "repository": {
     "type": "git",
     "url": "https://github.com/Protocol-Wealth/pwos-core.git"
@@ -15,11 +15,9 @@
   },
   "keywords": [
     "ria",
-    "sec-compliance",
-    "ai",
-    "pii-detection",
-    "audit-trail",
     "mcp",
+    "json-schema",
+    "typescript",
     "wealth-management",
     "fintech"
   ],
@@ -28,9 +26,7 @@
     "pnpm": ">=9"
   },
   "workspaces": [
-    "apps/*",
-    "packages/*",
-    "examples/*"
+    "packages/*"
   ],
   "scripts": {
     "build": "pnpm -r build",
@@ -40,7 +36,7 @@
     "typecheck": "pnpm -r typecheck",
     "versions:check": "node scripts/check-version-constants.mjs",
     "lint:publish": "node scripts/check-publish-shape.mjs",
-    "licenses:check": "npx license-checker-rseidelsohn --summary --production",
+    "licenses:check": "node scripts/check-licenses.mjs",
     "changeset": "changeset",
     "changeset:version": "changeset version && node scripts/sync-version-constants.mjs && pnpm install --lockfile-only --no-frozen-lockfile",
     "publish:check": "node scripts/check-publish-toolchain.mjs",

@@ -10,13 +10,11 @@
  * record AND on every record after it — so `verifyChain` flags the first
  * divergent record.
  *
- * Canonical serialization (`stableJsonString`) mirrors the same shape used by
- * `@protocolwealthos/audit-log`'s hash chain — deep alphabetical key sort,
- * array order preserved, primitives via JSON.stringify, undefined → "null".
- * The implementation is duplicated rather than imported so this module
- * stays self-contained (no cross-package dep). Parity with the audit-log
- * serializer is asserted by an internal test
- * (`__tests__/provenance.test.ts`).
+ * Canonical serialization (`stableJsonString`) follows the same rules as the
+ * function of that name in `@protocolwealthos/mcp-tools`. It is duplicated
+ * rather than imported so this module has no cross-package dependency. The
+ * rules are pinned by tests in each package (`__tests__/provenance.test.ts`
+ * here).
  */
 
 import type {
@@ -36,18 +34,77 @@ const CONTENT_FIELDS: Array<keyof NewProvenanceRecord> = [
   "approver",
 ];
 
+/**
+ * Canonical JSON: object keys sorted at every level, array order preserved.
+ *
+ * The result is the same before and after a JSON round trip of the input, so
+ * a chain that was stored as JSON still verifies:
+ *
+ * - a value with `toJSON()` is serialized as what that returns, so a `Date`
+ *   becomes its ISO string;
+ * - an object key whose value is `undefined` is left out, and `undefined`
+ *   inside an array becomes `null`, as `JSON.stringify` does;
+ * - a top-level `undefined` serializes to the literal `"null"`;
+ * - `NaN` and infinite numbers serialize to `null`, as `JSON.stringify` does.
+ *
+ * Anything else that JSON cannot carry (`Map`, `Set`, class instances,
+ * functions, symbols, bigints) throws a `TypeError`.
+ */
 export function stableJsonString(value: unknown): string {
-  if (value === null || value === undefined) return "null";
-  if (typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => stableJsonString(v)).join(",")}]`;
+  return serializeStable(value) ?? "null";
+}
+
+/**
+ * Returns the canonical string, or `undefined` for a value JSON leaves out
+ * (`undefined` itself, or a `toJSON()` that returns `undefined`).
+ */
+function serializeStable(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return "null";
+
+  switch (typeof value) {
+    case "string":
+    case "number":
+    case "boolean":
+      return JSON.stringify(value);
+    case "object":
+      break;
+    default:
+      throw new TypeError(
+        `stableJsonString cannot serialize a ${typeof value}; pass plain JSON data.`,
+      );
   }
+
+  const withToJson = value as { toJSON?: unknown };
+  if (typeof withToJson.toJSON === "function") {
+    const converted: unknown = withToJson.toJSON();
+    if (converted !== value) return serializeStable(converted);
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => serializeStable(item) ?? "null").join(",")}]`;
+  }
+
+  if (!isPlainObject(value)) {
+    const name = (value as object).constructor?.name ?? "non-plain object";
+    throw new TypeError(
+      `stableJsonString cannot serialize a ${name}; convert it to plain JSON data first.`,
+    );
+  }
+
   const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
-  const entries = keys.map(
-    (k) => `${JSON.stringify(k)}:${stableJsonString(obj[k])}`,
-  );
+  const entries: string[] = [];
+  for (const key of Object.keys(obj).sort()) {
+    const serialized = serializeStable(obj[key]);
+    if (serialized !== undefined) entries.push(`${JSON.stringify(key)}:${serialized}`);
+  }
   return `{${entries.join(",")}}`;
+}
+
+/** True for `{}`-style objects and `Object.create(null)`, from any realm. */
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
 function canonicalize(record: NewProvenanceRecord, prevHash: string): string {

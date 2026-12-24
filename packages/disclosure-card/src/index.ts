@@ -11,9 +11,8 @@
  * sits behind it, how data is handled, what human oversight applies, and
  * which regulatory rules the operator is operating under.
  *
- * Surfacing this card in a UI (e.g. PWOS Compliance Center, public /disclosures
- * route) is OUT OF SCOPE for this package — see HANDOFF.md at the repo root
- * for the wiring contract the private-estate consumer is expected to honor.
+ * Showing a card in a user interface or serving it at a public address is
+ * the caller's job and is out of scope for this package.
  */
 
 export {

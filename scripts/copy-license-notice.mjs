@@ -5,8 +5,7 @@
 // package directory being packed, so every published @protocolwealthos/*
 // tarball carries both license texts (MIT-0 OR Apache-2.0) AND the NOTICE file.
 // Apache-2.0 §4(d) requires propagating NOTICE to downstream recipients, and
-// our NOTICE also carries the USPTO defensive-patent notice + third-party
-// attributions.
+// our NOTICE also names the third-party runtime dependency.
 //
 // Why a prepack copy instead of committed per-package files: the root license
 // files and NOTICE are the single source of truth. Committing per-package

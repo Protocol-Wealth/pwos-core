@@ -8,7 +8,7 @@
  * that's the caller's job once they pick a definition from the registry.
  */
 
-import { isAuthorizedFor } from "./tier.js";
+import { isAuthorizedFor, isKnownTier } from "./tier.js";
 import type { ToolDefinition } from "./types.js";
 import { ToolTier } from "./types.js";
 
@@ -28,14 +28,24 @@ export class ToolNotFoundError extends Error {
   }
 }
 
+/** A tool may leave ``tier`` out; if it sets one, it must be a known tier. */
+function assertKnownTier(tool: ToolDefinition): void {
+  if (tool.tier !== undefined && !isKnownTier(tool.tier)) {
+    throw new RangeError(
+      `Tool "${tool.name}" has an unknown tier: ${JSON.stringify(tool.tier) ?? String(tool.tier)}`,
+    );
+  }
+}
+
 export class ToolRegistry {
   private readonly tools = new Map<string, ToolDefinition>();
 
-  /** Register a tool. Throws on name conflict. */
+  /** Register a tool. Throws on name conflict or an unknown tier. */
   register(tool: ToolDefinition): void {
     if (this.tools.has(tool.name)) {
       throw new ToolNameConflictError(tool.name);
     }
+    assertKnownTier(tool);
     this.tools.set(tool.name, { ...tool });
   }
 
@@ -44,8 +54,9 @@ export class ToolRegistry {
     for (const t of tools) this.register(t);
   }
 
-  /** Replace an existing registration (same name) or add a new one. */
+  /** Replace an existing registration (same name) or add a new one. Throws on an unknown tier. */
   upsert(tool: ToolDefinition): void {
+    assertKnownTier(tool);
     this.tools.set(tool.name, { ...tool });
   }
 
@@ -76,10 +87,13 @@ export class ToolRegistry {
     return [...this.tools.values()];
   }
 
-  /** Tools visible to the given access tier (respects privilege hierarchy). */
+  /**
+   * Tools visible to the given access tier (respects privilege hierarchy).
+   * A tool registered without a tier is treated as SENSITIVE.
+   */
   listForTier(grantedTier: ToolTier): ToolDefinition[] {
     return this.list().filter((t) =>
-      isAuthorizedFor(grantedTier, t.tier ?? ToolTier.PUBLIC),
+      isAuthorizedFor(grantedTier, t.tier ?? ToolTier.SENSITIVE),
     );
   }
 
