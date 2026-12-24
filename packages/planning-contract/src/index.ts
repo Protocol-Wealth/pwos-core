@@ -15,7 +15,7 @@
  * birth years not DOBs). See contract.ts.
  */
 
-export const VERSION = "0.3.3";
+export const VERSION = "0.3.4";
 
 export {
   PLANNING_CONTRACT_VERSION,
