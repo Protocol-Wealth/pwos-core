@@ -1,9 +1,9 @@
 # AGENTS.md — pwos-core
 
 This file and the existing code in this repository govern work here. Standards an
-agent brings from outside the repository (for example a maintainer's
-`~/projects/AGENTS.md`) may add to them but never override them. This file is only
-what is specific to this repository. It does not describe what is live.
+agent brings from outside the repository may add to them but never override them.
+This file is only what is specific to this repository. It does not describe what
+is live.
 
 When a repository's documentation and its existing code disagree, follow the
 conventions used in the existing code, and in your final reply point out each
@@ -12,46 +12,34 @@ as adopted in [hsi-operator's AGENTS.md](https://github.com/rivendale/hsi-operat
 
 ## What this is
 
-A pnpm workspace of TypeScript primitives published to npm under
-`@protocolwealthos/*`. Packages are storage-agnostic, framework-agnostic, and
-intentionally small. Consumers pick what they need.
+Shared contracts and reference packages for Protocol Wealth's own systems: a
+pnpm workspace of five small TypeScript packages published to npm under
+`@protocolwealthos/*`. Protocol Wealth's API imports four of them (`shared`,
+`planning-contract`, `onchain-accounting-contract`, `disclosure-card`);
+`mcp-tools` is a dependency of two of those.
 
-Do not port consumer-side code into
-this repo — only generic, reusable primitives belong here.
+Do not port application code into this repo. Only generic, reusable contracts
+and helpers belong here.
 
 ```
 pwos-core/
 ├── packages/
-│   ├── ai-guardrails/      # Workspace assertion (ZDR) + model allowlist + prompt-cache + content-free audit row
-│   ├── audit-log/          # Append-only log + SHA-256 hash chaining + 3 anomaly detectors + approver-separation
-│   ├── auth/               # HS256 JWT session + role guard + Workspace-domain restriction + per-agent tokens
-│   ├── cache-keys/         # Namespace-enforced cache-key builder with PII pattern rejection
-│   ├── compliance/         # SEC 204-2 retention, Books & Records bundler, calendar, incidents, vendor-doc metadata
-│   ├── crm/                # Contacts / households / interactions / opportunities / tasks + HouseholdProfile/Goal/Note
-│   ├── document-gen/       # Document model + CSV + plain-text renderer + DocumentRenderer interface
-│   ├── email-archive/      # Archive primitives
-│   ├── gcp-helpers/        # Cloud Logging + Cloud SQL IAM picker + Secret Manager loader + frontend error shape
-│   ├── holdings/           # Account / Security / immutable HoldingEvent stream + materialized HoldingSnapshot
-│   ├── ledger/             # Append-only double-entry + sum-to-zero invariant + bailment-mode shadow ledger
-│   ├── mcp-tools/          # Tool registry + tier classification + filters + confirm gate + tool-audit builder
-│   ├── onchain-accounting-contract/ # PII-free Nexus accounting v0.2.0 ABI + runtime/JSON schemas + tool defs
-│   ├── onchain-sdk/        # Typed client + models for on-chain portfolio services
-│   ├── pii-guard/          # 4-layer PII scanner + streaming rehydrator + account-number masker
-│   ├── security-headers/   # HSTS / strict CSP / X-Frame / X-Content-Type / Referrer-Policy / Permissions-Policy
-│   ├── disclosure-card/    # Machine-readable AI-system disclosure schema (Zod 4 + dep-free JSON Schema); published to npm
-│   ├── planning-contract/  # PII-free Roth/IRMAA planning ABI: PlanningContract + RothConversionAnalysis types + JSON-Schema + MCP tool defs (mirrors nexus-core); published to npm
-│   ├── shared/             # Cross-package types + two governance primitives (hitl + provenance); published to npm
-│   ├── webhooks/           # HMAC-SHA256 verify + dual-layer path-token + Basic Auth + idempotency
-│   └── workflow-engine/    # Storage-agnostic durable-job runtime
-├── apps/evals/             # Private deterministic eval harness workspace
-├── examples/               # Integration examples
+│   ├── shared/                      # hitl (does this action need approval?) + provenance (hash-chained generation records)
+│   ├── planning-contract/           # Roth conversion and IRMAA planning shapes: types + JSON Schema + tool declarations (mirrors nexus-core)
+│   ├── onchain-accounting-contract/ # On-chain accounting shapes: runtime schemas + JSON Schema + tool declarations (mirrors nexus-core)
+│   ├── disclosure-card/             # Machine-readable AI-system disclosure schema (Zod + JSON Schema)
+│   └── mcp-tools/                   # Tool definition types, registry, tiers, filters, confirmation gate, audit row builder
 ├── docs/
-│   ├── attribution.md                  # Per-capability provenance
-│   ├── gcp-reference-architecture.md   # Generic GCP posture for regulated workloads
-│   └── publishing.md                   # Release flow
-├── .changeset/             # Queued releases
-└── .github/                # CI + release workflows
+│   └── publishing.md                # Release flow
+├── scripts/                         # Version, publish-shape and license checks
+├── .changeset/                      # Queued releases
+└── .github/                         # CI + release workflows
 ```
+
+Sixteen other packages, `apps/evals` and `examples/` were removed on
+2026-12-24. Their source is in git history at commit
+`67503a108b15dd93922159effb45b1458a705ac9`. Do not add them back without a
+maintainer decision.
 
 | Layer | Choice |
 |-------|--------|
@@ -79,6 +67,7 @@ pnpm install
 pnpm changeset          # queue a release entry
 pnpm changeset status   # see what's pending
 pnpm lint:publish       # publishConfig must resolve to dist/, not src/
+pnpm licenses:check     # production dependencies must be on the license allow-list
 ```
 
 Per-package:
@@ -106,14 +95,16 @@ See [`docs/publishing.md`](docs/publishing.md) for the full flow.
 - PR CI (`.github/workflows/ci.yml`): `pnpm versions:check`, `pnpm -r build`,
   `pnpm lint:publish`, `pnpm -r typecheck`, `pnpm -r test`, `pnpm -r lint`.
 - SPDX headers (`.github/workflows/spdx-headers.yml`) and license compliance
-  (`.github/workflows/license-compliance.yml`).
+  (`.github/workflows/license-compliance.yml`, which runs
+  `scripts/check-licenses.mjs`: an allow-list over the production dependencies
+  of every package under `packages/`).
 - Version-PR only on `main` (`.github/workflows/release.yml`). Publication is
   maintainer-local; do not add npm publish steps to CI.
 
 ## Conventions
 
-- **No client-specific code.** If something only makes sense for Protocol
-  Wealth, it belongs in the private PW estate, not here.
+- **No client-specific code.** If something only makes sense inside Protocol
+  Wealth's own applications, it belongs in those private repositories, not here.
 - **Storage-agnostic by default.** Packages expose pure functions or
   interfaces; storage implementations are caller-supplied.
 - **Framework-agnostic by default.** No Hono / Express / React baked in.
@@ -122,7 +113,7 @@ See [`docs/publishing.md`](docs/publishing.md) for the full flow.
   runtime validation at boundaries only.
 - **One concept per file.** `camelCase.ts` modules.
 - **Tests live in `packages/<pkg>/__tests__/`.** Match source file names
-  (`scanner.ts` → `scanner.test.ts`).
+  (`confirmationGate.ts` → `confirmationGate.test.ts`).
 - **Each package self-documents.** Every export gets a JSDoc block; the
   package's `index.ts` is the single source of truth for the public API.
 - **SPDX header on every source file** (`// SPDX-License-Identifier: MIT-0 OR Apache-2.0`
@@ -159,29 +150,25 @@ See [`docs/publishing.md`](docs/publishing.md) for the full flow.
 
 ## Boundaries
 
-Do not add consumer-app code, firm-specific settings, real client data, vendor
-credentials, or production thresholds to this repo. Those belong in the private
-PW estate; `pwos-core` owns reusable package shapes and generic primitives.
+Do not add application code, firm-specific settings, real client data, vendor
+credentials, or production thresholds to this repo. Those belong in Protocol
+Wealth's private repositories; `pwos-core` owns reusable package shapes and
+generic helpers.
 
 - No PII / secrets in tests, fixtures, examples, or commit messages.
 - No vendor-specific keys. Tests must be hermetic — no network calls.
-- No code from AGPL-licensed reference projects (Twenty CRM, Ghostfolio,
-  Wealthfolio, Sure, Firefly III, OpenBB, OpenFisca, PolicyEngine) is copied —
-  patterns only. Clean-room re-derivation when an architectural pattern is
-  genuinely useful (e.g. `@protocolwealthos/ledger` is inspired by Beancount's
-  GPL-2 data model; `@protocolwealthos/holdings` is inspired by Sure's AGPL
-  holdings-as-events pattern). See [`docs/attribution.md`](docs/attribution.md).
-- GPL-2 / GPL-3 / AGPL code may be **read for architectural patterns** but
-  every byte committed here must be original first-party work licensed MIT-0 OR Apache-2.0. Schema-as-facts
-  is not copyrightable; specific code expression is. When in doubt, re-derive
-  with our own vocabulary.
+- Do not copy code from a GPL or AGPL licensed project. Everything committed
+  here must be original first-party work licensed MIT-0 OR Apache-2.0.
+- A new production dependency must carry a license on the allow-list in
+  `scripts/check-licenses.mjs`, and must be added to [NOTICE](NOTICE) and
+  [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-When extracting a primitive from a private consumer or runtime repo into here, generalize the API — drop framework coupling, drop PW-specific
-identifiers, expose hooks for caller-specific behavior.
+When moving a helper from a private repository into here, generalize the API:
+drop framework coupling, drop firm-specific identifiers, expose hooks for
+caller-specific behavior.
 
-`nexus-core` (sibling repo) is the Python analytical surface. Math lives in
-nexus-core; data shapes + audit/compliance hooks live in pwos-core. Keep that
-split.
+`nexus-core` (sibling repo) is the Python engine. Math lives in nexus-core; the
+TypeScript shapes of its contracts live here. Keep that split.
 
 ## Things that have bitten
 

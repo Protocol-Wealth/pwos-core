@@ -7,21 +7,22 @@
  * This is the input half of the ABI for the Roth-conversion + IRMAA planning
  * capability. The canonical definition is the Python dataclass + JSON-Schema in
  * `nexus-core` (`engine/planning/case.py` + `planning_contract.schema.json`);
- * `PLANNING_CONTRACT_JSON_SCHEMA` in this package is a faithful copy of that
- * schema, and these interfaces mirror it field-for-field. Keep all three in sync;
+ * `PLANNING_CONTRACT_JSON_SCHEMA` in this package is a structural copy of that
+ * schema (same keys, types and constraints; some description strings differ),
+ * and these interfaces mirror it field-for-field. Keep all three in sync;
  * the JSON-Schema is the cross-language source of truth.
  *
  * INVARIANT — PII-FREE BY CONSTRUCTION. No identity field exists anywhere: an
  * opaque `case_id` (never identity-derived), birth YEARS not dates of birth,
- * aggregated balances. The identity↔case_id mapping lives only in the application
- * layer (pw-api), never in this shape. This is the Reg S-P §248.30(b) design.
+ * aggregated balances. The identity↔case_id mapping lives only in the calling
+ * application, never in this shape.
  *
  * Field names are snake_case to match the wire format the engine accepts.
  */
 
 /** Semver of the PlanningContract + RothConversionAnalysis shapes. A breaking
- *  change is a cross-repo contract event: bump MAJOR in nexus-core, this package,
- *  and pwplan-core together. */
+ *  change is a cross-repo contract event: bump MAJOR in nexus-core and this
+ *  package together. */
 export const PLANNING_CONTRACT_VERSION = "1.1.0" as const;
 
 /** single = one filer; mfj = married filing jointly; mfs = married filing separately. */

@@ -43,6 +43,40 @@ describe("stableJsonString", () => {
   });
 });
 
+describe("stableJsonString: values JSON cannot carry as-is", () => {
+  it("serializes a Date as its ISO string, so different dates differ", () => {
+    const early = stableJsonString({ when: new Date("2026-01-01T00:00:00.000Z") });
+    const late = stableJsonString({ when: new Date("2099-12-31T00:00:00.000Z") });
+    expect(early).toBe('{"when":"2026-01-01T00:00:00.000Z"}');
+    expect(early).not.toBe(late);
+  });
+
+  it("omits object keys whose value is undefined; an array keeps the slot as null", () => {
+    expect(stableJsonString({ a: 1, b: undefined })).toBe('{"a":1}');
+    expect(stableJsonString([1, undefined])).toBe("[1,null]");
+  });
+
+  it("gives the same string before and after a JSON round trip", () => {
+    const value = {
+      when: new Date("2026-01-01T00:00:00.000Z"),
+      note: undefined,
+      nested: [{ b: 2, a: undefined }, null],
+    };
+    expect(stableJsonString(value)).toBe(stableJsonString(JSON.parse(JSON.stringify(value))));
+  });
+
+  it("throws on Map, Set, class instances, functions and symbols", () => {
+    class Holder {
+      constructor(readonly inner: number) {}
+    }
+    expect(() => stableJsonString({ m: new Map([["a", 1]]) })).toThrow(TypeError);
+    expect(() => stableJsonString({ s: new Set([1]) })).toThrow(TypeError);
+    expect(() => stableJsonString([new Holder(1)])).toThrow(TypeError);
+    expect(() => stableJsonString({ f: () => 1 })).toThrow(TypeError);
+    expect(() => stableJsonString(Symbol("x"))).toThrow(TypeError);
+  });
+});
+
 describe("formatPreviewMessage", () => {
   it("includes label, body, and confirm_token", () => {
     const msg = formatPreviewMessage({
@@ -167,6 +201,45 @@ describe("confirmGate", () => {
       authorization: authorization(),
     });
     expect(retry.phase).toBe("executed");
+  });
+
+  it("rejects when a Date in the payload changed between preview and confirm", async () => {
+    const render = (p: { name: string; when: Date }): string =>
+      `Will schedule "${p.name}" for ${p.when.toISOString()}.`;
+    const issued = await confirmGate({
+      payload: { name: "Acme", when: new Date("2026-01-01T00:00:00.000Z") },
+      renderPreview: render,
+      execute,
+      operationLabel: "schedule transfer",
+      authorization: authorization(),
+    });
+    expect(issued.phase).toBe("preview");
+    if (issued.phase !== "preview") return;
+
+    const r = await confirmGate({
+      payload: { name: "Acme", when: new Date("2099-12-31T00:00:00.000Z") },
+      confirmToken: issued.confirmToken,
+      renderPreview: render,
+      execute,
+      operationLabel: "schedule transfer",
+      authorization: authorization(),
+    });
+    expect(r.phase).toBe("rejected");
+    if (r.phase === "rejected") expect(r.code).toBe("confirm_token_mismatch");
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("refuses to preview a payload that holds a Map or Set", async () => {
+    await expect(
+      confirmGate({
+        payload: { ids: new Set([1, 2]) },
+        renderPreview: () => "Will update two records.",
+        execute,
+        operationLabel: "bulk update",
+        authorization: authorization(),
+      }),
+    ).rejects.toThrow(TypeError);
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it("rejects a fabricated token and an unkeyed payload hash without previewing", async () => {

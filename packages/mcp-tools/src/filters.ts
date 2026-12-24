@@ -8,7 +8,7 @@
  *
  *   1. PII redaction (for CLIENT_FILTERED tier, mask names / accounts)
  *   2. Tier-based sanitization (public tier gets language-softened output)
- *   3. Disclaimer attachment (SEC Rule 206(4)-1 compliance)
+ *   3. Disclaimer attachment
  *   4. Audit logging (out-of-band — filter observes only)
  *
  * Filters are pure functions of (toolName, response, auth) → response.
@@ -17,6 +17,7 @@
  */
 
 import type { AuthContext, ToolResult } from "./types.js";
+import { isKnownTier } from "./tier.js";
 import { ToolTier } from "./types.js";
 
 /** Response filter callback. */
@@ -62,11 +63,27 @@ export function disclaimerFilter(disclaimer: string): ResponseFilter {
 /**
  * Redact PII from ``response.data`` using a caller-supplied scanner.
  *
- * Only runs when the caller's tier is ``CLIENT_FILTERED`` — sensitive
- * tier implies consent was captured upstream, public tier shouldn't
+ * Only runs when the caller's tier is ``CLIENT_FILTERED``: the sensitive
+ * tier implies consent was captured upstream, and the public tier should not
  * have seen PII to begin with.
  *
- * Pair this with ``@protocolwealthos/pii-guard.scan`` in the downstream project.
+ * What is scanned:
+ *
+ * - a string result is scanned as a whole;
+ * - in an object or array result, every string value is scanned, at any
+ *   depth. The result is copied, so the caller's object is not edited.
+ *
+ * What is not scanned, and how the response says so:
+ *
+ * - a value the filter cannot walk (a ``Date``, ``Map``, ``Set``, class
+ *   instance, function, or an object that refers to itself) is passed
+ *   through as it is, and the response gets ``meta.pii_unscanned: true``;
+ * - object keys, numbers, booleans and ``null`` are passed through and are
+ *   not flagged. The scanner works on text; if a number or a key can carry
+ *   an identifier in your data, convert it to a string value first.
+ *
+ * ``meta.pii_redacted: true`` is set when the scanner changed at least one
+ * string. The scanner is yours to supply: this package ships none.
  */
 export function piiRedactionFilter(
   scan: (text: string) => Promise<{ sanitizedText: string; hasPII: boolean }>,
@@ -74,23 +91,78 @@ export function piiRedactionFilter(
   return async (_tool, response, auth) => {
     if (!response.ok) return response;
     if (auth.tier !== ToolTier.CLIENT_FILTERED) return response;
-    if (typeof response.data !== "string") return response;
 
-    const { sanitizedText, hasPII } = await scan(response.data);
-    if (!hasPII) return response;
+    const state: RedactionState = { redacted: false, unscanned: false, path: new Set() };
+    const data = await redactValue(response.data, scan, state);
+    if (!state.redacted && !state.unscanned) return response;
 
-    return {
-      ...response,
-      data: sanitizedText as unknown as typeof response.data,
-      meta: { ...(response.meta ?? {}), pii_redacted: true },
-    };
+    const meta: Record<string, unknown> = { ...(response.meta ?? {}) };
+    if (state.redacted) meta.pii_redacted = true;
+    if (state.unscanned) meta.pii_unscanned = true;
+    return { ...response, data: state.redacted ? data : response.data, meta };
   };
+}
+
+interface RedactionState {
+  /** The scanner changed at least one string. */
+  redacted: boolean;
+  /** At least one value could not be walked. */
+  unscanned: boolean;
+  /** Objects on the current path, to stop on a self-reference. */
+  path: Set<object>;
+}
+
+async function redactValue(
+  value: unknown,
+  scan: (text: string) => Promise<{ sanitizedText: string; hasPII: boolean }>,
+  state: RedactionState,
+): Promise<unknown> {
+  if (typeof value === "string") {
+    const { sanitizedText, hasPII } = await scan(value);
+    if (!hasPII) return value;
+    state.redacted = true;
+    return sanitizedText;
+  }
+  if (typeof value === "function") {
+    state.unscanned = true;
+    return value;
+  }
+  if (value === null || typeof value !== "object") return value;
+
+  const isArray = Array.isArray(value);
+  if ((!isArray && !isPlainObject(value)) || state.path.has(value)) {
+    state.unscanned = true;
+    return value;
+  }
+
+  state.path.add(value);
+  try {
+    if (isArray) {
+      const copy: unknown[] = [];
+      for (const item of value) copy.push(await redactValue(item, scan, state));
+      return copy;
+    }
+    const copy: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+      copy[key] = await redactValue(item, scan, state);
+    }
+    return copy;
+  } finally {
+    state.path.delete(value);
+  }
+}
+
+/** True for `{}`-style objects and `Object.create(null)`, from any realm. */
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
 /**
  * For PUBLIC tier callers, replace strong directive language with neutral
- * phrasing ("STRONG BUY" → "STRONG"). Prevents public-tier consumers from
- * receiving outputs that sound like investment advice (Rule 206(4)-1).
+ * phrasing ("STRONG BUY" → "STRONG"), using the patterns you supply. Only
+ * string results are rewritten. A caller with no tier, or with a value that
+ * is not a known tier, is treated as PUBLIC.
  *
  * Accepts a map of patterns to replacements. Empty map = no-op.
  */
@@ -99,7 +171,7 @@ export function publicTierSanitizer(
 ): ResponseFilter {
   return (_tool, response, auth) => {
     if (!response.ok) return response;
-    if (auth.tier !== undefined && auth.tier !== ToolTier.PUBLIC) return response;
+    if (isKnownTier(auth.tier) && auth.tier !== ToolTier.PUBLIC) return response;
     if (typeof response.data !== "string") return response;
 
     let sanitized = response.data;

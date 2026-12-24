@@ -57,7 +57,7 @@ interface DisclosureCard {
   dataRetention: {
     inputRetentionDays: number;     // 0 = not retained
     outputRetentionDays: number;
-    trainingUse: boolean;           // false under most ZDR-style contracts
+    trainingUse: boolean;           // may the provider train on this data
   };
   humanOversight: {
     tier: "human_in_the_loop" | "human_on_the_loop" | "no_human_oversight";
@@ -96,12 +96,13 @@ mirrors it for callers that prefer a language-neutral validator.
   exists as an honest disclosure category for systems that genuinely operate
   unattended — do not publish that value unless your production wiring
   actually permits unattended client-facing actions.
-- **`piiHandling.mode`** uses the same vocabulary as the sibling
-  `@protocolwealthos/pii-guard` package. `redact` is the strongest mode that
+- **`piiHandling.mode`** is a small enum (`off`, `warn`, `block`, `redact`)
+  that you set to describe your own system. `redact` is the strongest mode that
   still permits the model to see processed data; `block` refuses to send.
+  This package only records the value; it does no scanning.
 - **`regulatoryBasis[]`** is a free-form citation array. Cite specific
   rules: `"SEC Rule 204-2 (books and records)"`,
-  `"SEC Marketing Rule 206(4)-1"`, `"Reg S-P §248.30(b) (safeguards)"`.
+  `"SEC Marketing Rule 206(4)-1"`, `"Reg S-P §248.30(a) (safeguards)"`.
   For any citation you cannot independently verify, suffix it with the
   literal string `" [VERIFY]"`. The CI gate
   (`assertNoVerifyMarkers`) refuses to let a card publish while any
@@ -262,15 +263,10 @@ assertNoVerifyMarkers(myCard); // throws if any [VERIFY] remains; CI fails close
 
 ## Contract Boundary
 
-`@protocolwealthos/disclosure-card` publishes a generic, adopter-facing public
-schema contract. Private-estate wiring feedback may expose reusable schema
-gaps, but only generic, non-private contract improvements belong in this
-repository (tracked in
-[#76](https://github.com/Protocol-Wealth/pwos-core/issues/76)).
-
-Do not commit private client/advisor data, credentials, API keys, production
-endpoint URLs, firm-specific settings, or private-estate identifiers in cards,
-examples, tests, or docs.
+`@protocolwealthos/disclosure-card` is a generic public schema contract. Do
+not commit client or advisor data, credentials, API keys, production endpoint
+URLs or firm-specific settings in cards, examples, tests, or docs. To propose
+a change, open an issue.
 
 ---
 
@@ -302,12 +298,7 @@ their build artifact alongside the card itself.
   fail-closed HITL gate (sibling package); the runtime enforcement
   primitive that `humanOversight.clientFacingRequiresApproval` describes.
 - [`@protocolwealthos/shared/provenance`](https://github.com/Protocol-Wealth/pwos-core/tree/main/packages/shared/src/provenance) —
-  SHA-256 hash-chained provenance records (sibling package); the runtime
-  substrate for `auditTrail.tamperEvident: true`.
-- [`@protocolwealthos/pii-guard`](https://github.com/Protocol-Wealth/pwos-core/tree/main/packages/pii-guard) —
-  4-layer PII redaction pipeline; the runtime substrate for
-  `piiHandling.mode: "redact"`.
+  SHA-256 hash-chained provenance records (sibling package); one way to back
+  `auditTrail.tamperEvident: true`.
 
-License: MIT-0 OR Apache-2.0, at your option. Defensive-patent posture
-(USPTO #64/034,215; OIN member); the Apache-2.0 option carries that license's
-patent grant.
+License: MIT-0 OR Apache-2.0, at your option.

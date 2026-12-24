@@ -16,12 +16,12 @@
  * hash is the same — no information loss for honest reconstruction,
  * no leakage for adversarial reuse.
  *
- * The output is shaped to drop directly into
- * `@protocolwealthos/audit-log`'s `AuditLogger.log()`, but stays
- * dependency-free so it can be used with any audit backend.
+ * The output is a plain object with no dependencies, so it can be written
+ * to any audit backend. `rawInput` must be plain JSON data:
+ * {@link stableJsonString} throws a `TypeError` on a `Map`, `Set` or class
+ * instance instead of hashing it as `{}`.
  *
  * @example
- * import { AuditLogger } from "@protocolwealthos/audit-log";
  * import { buildToolAuditEntry } from "@protocolwealthos/mcp-tools";
  *
  * const entry = buildToolAuditEntry({
@@ -36,7 +36,7 @@
  *   latencyMs: Date.now() - t0,
  *   outputSanitized: scrubbed !== rawText,
  * });
- * await logger.log(entry);
+ * await auditStore.write(entry); // your own audit backend
  */
 
 import { createHash } from "node:crypto";
@@ -106,9 +106,8 @@ export interface ToolAuditDetails {
 }
 
 /**
- * Audit-log entry shape (matches `@protocolwealthos/audit-log`'s
- * `NewAuditEntry`). Pass directly to `AuditLogger.log()` or consume
- * the fields with any other audit backend.
+ * Audit-log entry shape: actor, action, resource and a details object.
+ * Write it to whatever audit backend you use.
  */
 export interface ToolAuditEntry {
   actorId: string;

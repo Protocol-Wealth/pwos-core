@@ -98,6 +98,56 @@ describe("evaluateHitl — fail-closed invariant", () => {
   });
 });
 
+describe("evaluateHitl: inherited names and unrecognized policy values", () => {
+  // A plain object answers `policy["constructor"]` from its prototype. The
+  // evaluator must read own entries only, and must treat anything that is not
+  // exactly "optional" as requiring approval.
+
+  const inheritedNames = [
+    "constructor",
+    "toString",
+    "hasOwnProperty",
+    "valueOf",
+    "isPrototypeOf",
+    "__proto__",
+  ];
+
+  it.each(inheritedNames)("inherited name %j is not a policy entry -> requiresApproval: true", (cls) => {
+    const decision = evaluateHitl({ id: "act_x", class: cls }, DEFAULT_POLICY);
+    expect(decision.requiresApproval).toBe(true);
+    expect(decision.oversight).toBe("unknown");
+    expect(decision.reason).toContain("fails closed");
+  });
+
+  const unrecognizedValues: unknown[] = [
+    "Mandatory",
+    "OPTIONAL",
+    "optional ",
+    "",
+    null,
+    undefined,
+    1,
+    true,
+    {},
+  ];
+
+  it.each(unrecognizedValues)("policy value %j is not exactly \"optional\" -> requiresApproval: true", (value) => {
+    const policy = { some_class: value } as unknown as HitlPolicy;
+    const decision = evaluateHitl(baseAction("some_class"), policy);
+    expect(decision.requiresApproval).toBe(true);
+    expect(decision.oversight).toBe("unknown");
+    expect(decision.reason).toContain("fails closed");
+  });
+
+  it("an own entry named like an inherited property is honored", () => {
+    const policy: HitlPolicy = { ...DEFAULT_POLICY, constructor: "optional", toString: "mandatory" };
+    expect(evaluateHitl(baseAction("constructor"), policy).requiresApproval).toBe(false);
+    const mandatory = evaluateHitl(baseAction("toString"), policy);
+    expect(mandatory.requiresApproval).toBe(true);
+    expect(mandatory.oversight).toBe("mandatory");
+  });
+});
+
 describe("evaluateHitl — purity", () => {
   it("same inputs -> same outputs (no I/O, no clocks, no globals)", () => {
     const action = baseAction("internal_research");

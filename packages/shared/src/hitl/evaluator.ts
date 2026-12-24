@@ -4,39 +4,45 @@
 /**
  * Pure, fail-closed HITL gate evaluator.
  *
- * The single rule the evaluator enforces:
+ * The rule the evaluator enforces:
  *
- *   if the action's class is NOT a key of the policy,
- *   the decision is `requiresApproval: true`.
+ *   an action proceeds without approval only when the policy has its own
+ *   entry for the action's class and that entry is exactly "optional".
+ *   Everything else is `requiresApproval: true`.
  *
- * That is the load-bearing invariant: an unknown action class can never
- * proceed unattended. New action classes must be added to the policy
- * explicitly before they can be `optional`.
+ * "Its own entry" matters: a plain object also answers names it inherits
+ * (`constructor`, `toString`, `__proto__`), and those are not policy entries.
+ * An entry whose value is anything other than "mandatory" or "optional"
+ * (a misspelling such as "Mandatory", `null`, a number) is treated like a
+ * missing entry. New action classes must be added to the policy explicitly
+ * before they can be `optional`.
  */
 
 import type { HitlAction, HitlDecision, HitlPolicy } from "./types.js";
 
 /**
- * Evaluate an action against a policy. Pure — same inputs always produce the
+ * Evaluate an action against a policy. Pure: same inputs always produce the
  * same output. No I/O, no clocks, no globals.
  *
- * Decision logic:
+ * Decision logic, reading own entries of the policy only:
  *
- *   policy[action.class] === "mandatory" -> requiresApproval: true,  oversight: "mandatory"
- *   policy[action.class] === "optional"  -> requiresApproval: false, oversight: "optional"
- *   action.class not in policy           -> requiresApproval: true,  oversight: "unknown"
+ *   entry === "optional"             -> requiresApproval: false, oversight: "optional"
+ *   entry === "mandatory"            -> requiresApproval: true,  oversight: "mandatory"
+ *   no entry for action.class        -> requiresApproval: true,  oversight: "unknown"
+ *   entry with any other value       -> requiresApproval: true,  oversight: "unknown"
  *
- * The third case is the fail-closed branch.
+ * The last two cases are the fail-closed branches.
  */
 export function evaluateHitl(action: HitlAction, policy: HitlPolicy): HitlDecision {
-  const oversight = policy[action.class];
+  const hasEntry = Object.hasOwn(policy, action.class);
+  const oversight: unknown = hasEntry ? policy[action.class] : undefined;
 
-  if (oversight === undefined) {
+  if (oversight === "optional") {
     return {
       actionClass: action.class,
-      oversight: "unknown",
-      requiresApproval: true,
-      reason: `Action class "${action.class}" is not present in the HITL policy; gate fails closed (approval required).`,
+      oversight: "optional",
+      requiresApproval: false,
+      reason: `Action class "${action.class}" is marked optional in the HITL policy; action may proceed without explicit approval (logging recommended).`,
     };
   }
 
@@ -49,10 +55,19 @@ export function evaluateHitl(action: HitlAction, policy: HitlPolicy): HitlDecisi
     };
   }
 
+  if (!hasEntry) {
+    return {
+      actionClass: action.class,
+      oversight: "unknown",
+      requiresApproval: true,
+      reason: `Action class "${action.class}" is not present in the HITL policy; gate fails closed (approval required).`,
+    };
+  }
+
   return {
     actionClass: action.class,
-    oversight: "optional",
-    requiresApproval: false,
-    reason: `Action class "${action.class}" is marked optional in the HITL policy; action may proceed without explicit approval (logging recommended).`,
+    oversight: "unknown",
+    requiresApproval: true,
+    reason: `Action class "${action.class}" has an unrecognized oversight value in the HITL policy; gate fails closed (approval required).`,
   };
 }

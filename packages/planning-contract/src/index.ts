@@ -7,13 +7,12 @@
  * The TypeScript mirror of the Roth-conversion + IRMAA planning ABI: the PII-free
  * `PlanningContract` input shape, the `RothConversionAnalysis` output shape, the
  * canonical JSON-Schema, and the MCP tool definitions. The math lives in the
- * nexus-core Python engine; this package is the shared shape pw-api and
- * pwplan-core build against, and the tool registry the agent path uses.
+ * nexus-core Python engine; this package is the shared shape that an
+ * application calling the engine builds against, and the tool declarations
+ * it can register.
  *
  * PII-free by construction — no type here carries identity (opaque case_id,
  * birth years not DOBs). See contract.ts.
- *
- * Defensive patent: USPTO #64/034,215.
  */
 
 export const VERSION = "0.3.3";

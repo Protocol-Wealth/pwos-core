@@ -10,8 +10,8 @@
  *      hash, deletion, insertion, reorder) is caught by `verifyChain` and
  *      the failure points at the FIRST divergent record.
  *
- * Also verifies that `stableJsonString` produces deep-sort-stable output —
- * the canonical-serialization contract the audit-log peer depends on.
+ * Also verifies that `stableJsonString` produces deep-sort-stable output,
+ * the canonical serialization the hashes depend on.
  */
 
 import { describe, expect, it } from "vitest";
@@ -59,6 +59,54 @@ describe("stableJsonString — canonical serialization", () => {
     const a = stableJsonString({ a: { b: { c: { d: { f: 6, e: 5 } } } } });
     const b = stableJsonString({ a: { b: { c: { d: { e: 5, f: 6 } } } } });
     expect(a).toBe(b);
+  });
+});
+
+describe("stableJsonString: values JSON cannot carry as-is", () => {
+  it("serializes a Date as its ISO string, so different dates differ", () => {
+    const early = stableJsonString({ when: new Date("2026-01-01T00:00:00.000Z") });
+    const late = stableJsonString({ when: new Date("2099-12-31T00:00:00.000Z") });
+    expect(early).toBe('{"when":"2026-01-01T00:00:00.000Z"}');
+    expect(early).not.toBe(late);
+  });
+
+  it("omits object keys whose value is undefined; an array keeps the slot as null", () => {
+    expect(stableJsonString({ a: 1, b: undefined })).toBe('{"a":1}');
+    expect(stableJsonString([1, undefined])).toBe("[1,null]");
+  });
+
+  it("gives the same string before and after a JSON round trip", () => {
+    const value = {
+      when: new Date("2026-01-01T00:00:00.000Z"),
+      note: undefined,
+      nested: [{ b: 2, a: undefined }, null],
+    };
+    expect(stableJsonString(value)).toBe(stableJsonString(JSON.parse(JSON.stringify(value))));
+  });
+
+  it("throws on Map, Set, class instances, functions and symbols", () => {
+    class Holder {
+      constructor(readonly inner: number) {}
+    }
+    expect(() => stableJsonString({ m: new Map([["a", 1]]) })).toThrow(TypeError);
+    expect(() => stableJsonString({ s: new Set([1]) })).toThrow(TypeError);
+    expect(() => stableJsonString([new Holder(1)])).toThrow(TypeError);
+    expect(() => stableJsonString({ f: () => 1 })).toThrow(TypeError);
+    expect(() => stableJsonString(Symbol("x"))).toThrow(TypeError);
+  });
+});
+
+describe("verifyChain: JSON round trip", () => {
+  it("a record with an explicitly undefined optional field still verifies after storage as JSON", async () => {
+    const record: NewProvenanceRecord = {
+      ...synthRecord("r1", "2026-05-27T00:00:00Z"),
+      approver: { id: "advisor_1", displayName: undefined, approvedAt: "2026-05-27T00:01:00Z" },
+    };
+    const chain = await chainAll([record, synthRecord("r2", "2026-05-27T00:02:00Z")]);
+    expect((await verifyChain(chain)).valid).toBe(true);
+
+    const stored = JSON.parse(JSON.stringify(chain)) as ProvenanceRecord[];
+    expect((await verifyChain(stored)).valid).toBe(true);
   });
 });
 

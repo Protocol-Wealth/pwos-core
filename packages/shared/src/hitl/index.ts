@@ -10,12 +10,12 @@
  *   - client_facing_deliverable -> mandatory
  *   - internal_research         -> optional
  *
- * Pure, fail-closed evaluator. Adopters can extend the policy with additional
- * classes; any class not present in the policy is gated by mandatory approval.
+ * Pure, fail-closed evaluator. You can extend the policy with more classes;
+ * a class with no entry of its own in the policy, or an entry that is not
+ * exactly "optional", requires approval.
  *
- * Wiring this into a production tool orchestrator is OUT OF SCOPE for this
- * package — see HANDOFF.md at the repo root for the wiring contract the
- * private-estate consumer is expected to honor.
+ * Wiring this into a tool orchestrator (storage, routes, the approval
+ * workflow itself) is the caller's job and is out of scope for this package.
  */
 
 export {

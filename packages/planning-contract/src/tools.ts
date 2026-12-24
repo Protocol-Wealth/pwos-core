@@ -6,9 +6,8 @@
  *
  * These are *declarations only* — the math lives in the nexus-core Python engine
  * and is reached over the planning gateway (`POST /mcp/tools/{id}`). Registering
- * them here means the agent path (pw-os-v2 / pw-api) inherits the tools, their
- * tiers, and the disclaimer/PII filter pipeline for free; no engine logic is
- * duplicated in TypeScript.
+ * them here means an application that registers them gets the tools and their
+ * tiers from one place; no engine logic is duplicated in TypeScript.
  *
  * The full input shape for `contract` is `PLANNING_CONTRACT_JSON_SCHEMA`; the
  * tool schemas describe it in prose to stay LLM-legible (deeply nested unions

@@ -45,7 +45,11 @@ export interface ToolDefinition {
   description: string;
   /** JSON Schema for the tool's input payload. */
   input_schema: ObjectSchema;
-  /** Access classification for this tool. Controls who can invoke it. */
+  /**
+   * Access classification for this tool. Controls who can invoke it.
+   * A tool with no tier is treated as SENSITIVE (the most restricted tier)
+   * by `tierFilter` and `ToolRegistry.listForTier`.
+   */
   tier?: ToolTier;
   /** Optional tags for filtering (e.g., "read", "write", "financial"). */
   tags?: readonly string[];

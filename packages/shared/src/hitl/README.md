@@ -99,8 +99,8 @@ const policy: HitlPolicy = {
 };
 ```
 
-Any action whose `class` does not appear in the policy is treated as
-`"mandatory"` (see "Fail-closed" below).
+Any action whose `class` does not appear in the policy requires approval
+(see "Fail-closed" below).
 
 If your policy lives in a config file or database, validate it at
 load time:
@@ -111,7 +111,9 @@ const policy = parseHitlPolicy(JSON.parse(fs.readFileSync("policy.json", "utf8")
 ```
 
 `parseHitlPolicy` throws ZodError on any value that is not `"mandatory"` or
-`"optional"`.
+`"optional"`. If a policy reaches the evaluator without that check, an entry
+with any other value (a misspelling such as `"Mandatory"`, `null`, a number)
+still requires approval.
 
 ---
 
@@ -119,12 +121,17 @@ const policy = parseHitlPolicy(JSON.parse(fs.readFileSync("policy.json", "utf8")
 
 The evaluator's single load-bearing invariant:
 
-> If `action.class` is not a key of the policy, the decision is
-> `requiresApproval: true` and `oversight: "unknown"`.
+> An action proceeds without approval only when the policy has its own entry
+> for `action.class` and that entry is exactly `"optional"`. Otherwise the
+> decision is `requiresApproval: true`; when there is no usable entry,
+> `oversight` is `"unknown"`.
 
 That means:
 
 - An empty policy gates *every* action.
+- A class named like something every object inherits (`constructor`,
+  `toString`, `__proto__`) is not a policy entry and is gated.
+- A misspelled policy value (`"Mandatory"`, `"OPTIONAL"`) is gated.
 - A typo in an action class falls into the gated branch.
 - A new action class an engineer added without updating the policy falls
   into the gated branch.
@@ -166,8 +173,7 @@ HITL is still the approval policy. The gate does not replace it.
 - It does not *authorize* the human approver. Use your existing auth /
   RBAC layer for that.
 - It does not *persist* the approval decision. Use your existing audit
-  log (`@protocolwealthos/audit-log` is one option). The
-  `HitlDecision.reason` string is meant to land in that audit row.
+  log. The `HitlDecision.reason` string is meant to land in that audit row.
 - It does not *time-bound* the approval. If you need "approval expires
   after N seconds", layer that on top — the gate is a pure function, not
   a state machine.
@@ -183,10 +189,8 @@ If your published disclosure card says
 `humanOversight.clientFacingRequiresApproval: true`, your runtime should
 gate the `client_facing_deliverable` class via HITL (or an equivalent
 enforcement primitive). The two MUST agree. The disclosure card is the
-publicly-readable claim; the HITL gate is the runtime substrate that
-makes the claim true. Publishing one without the other is a worse
+publicly-readable claim; the HITL gate is one part of the runtime that
+has to back it up. Publishing one without the other is a worse
 posture than publishing neither.
 
-License: MIT-0 OR Apache-2.0, at your option. Defensive-patent posture
-(USPTO #64/034,215; OIN member); the Apache-2.0 option carries that license's
-patent grant.
+License: MIT-0 OR Apache-2.0, at your option.

@@ -23,7 +23,7 @@ export const HUMAN_OVERSIGHT_TIERS = [
 
 export type HumanOversightTier = (typeof HUMAN_OVERSIGHT_TIERS)[number];
 
-/** PII-handling modes; aligned with `@protocolwealthos/pii-guard`. */
+/** PII-handling modes an operator can declare for its own system. */
 export const PII_HANDLING_MODES = ["off", "warn", "block", "redact"] as const;
 
 export type PiiHandlingMode = (typeof PII_HANDLING_MODES)[number];
@@ -51,7 +51,7 @@ export interface DataRetentionBlock {
   readonly outputRetentionDays: number;
   /**
    * Whether the operator's contract with the model provider permits the
-   * provider to train on this data. PW's stance is `false` (ZDR).
+   * provider to train on this data.
    */
   readonly trainingUse: boolean;
 }
@@ -73,8 +73,7 @@ export interface PiiHandlingBlock {
   /** PII-handling mode from `PII_HANDLING_MODES`. */
   readonly mode: PiiHandlingMode;
   /**
-   * Number of distinct PII-detection layers applied (e.g. PW's pii-guard
-   * has 4: regex, NER, financial recognizers, allow-list).
+   * Number of distinct PII-detection layers the operator's pipeline applies.
    */
   readonly layerCount: number;
 }

@@ -12,8 +12,8 @@ locally, merges the version PR, then runs the local publish command.
 
 1. A contributor opens a PR with one or more `.changeset/*.md` files when a
    publishable package changes.
-2. PR CI runs build, typecheck, tests, lint, SPDX, license, and version-drift
-   checks.
+2. PR CI runs build, publish-shape, typecheck, tests, lint, SPDX header,
+   dependency-license, and version-drift checks.
 3. After the PR merges to `main`, `.github/workflows/release.yml` opens or
    updates the "Version Packages" PR.
 4. The maintainer reviews and merges the version PR.
@@ -50,8 +50,8 @@ that fetches `origin/main` and requires a clean local `main` at the same commit.
 - Do not edit package versions directly; the Changesets version PR owns that.
 - Do not publish from CI or add `NPM_API_KEY` publish steps back to the release
   workflow.
-- Docs-only, CI-only, and private workspace changes usually do not need a
-  changeset.
+- Docs-only and CI-only changes usually do not need a changeset. A README
+  change that should reach the npm page does.
 - All packages share the root `pnpm-lock.yaml`; CI uses `--frozen-lockfile`.
 
 ## Packaging Guarantees
@@ -73,3 +73,19 @@ Two invariants are enforced so a bad tarball cannot ship silently:
   `main`/`types`/`exports` entry would resolve to raw `./src/*.ts` instead of a
   compiled `./dist/*.js` / `./dist/*.d.ts` artifact — the regression that would
   crash Node >= 23 consumers with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`.
+
+## What is on npm
+
+Versions on npm can trail `main`, because the publish step above is run by hand.
+To compare one package:
+
+```bash
+npm view @protocolwealthos/<package> version
+```
+
+against `version` in `packages/<package>/package.json`.
+
+Sixteen packages were removed from this repository on 2026-12-24 (the root
+README lists them). They remain on npm at their last published versions and
+are no longer maintained. The last commit that contained their source is
+`67503a108b15dd93922159effb45b1458a705ac9`.

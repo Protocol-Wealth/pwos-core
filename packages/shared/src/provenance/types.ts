@@ -11,8 +11,8 @@
  * output, and when. Records are then hash-chained so any after-the-fact
  * edit of a historical record causes every subsequent hash to break.
  *
- * Wiring this into the production audit trail (`audit_log` / `ai_audit_log`
- * in the private estate) is OUT OF SCOPE for this module. See HANDOFF.md.
+ * This module defines and chains the records; it stores nothing. Writing
+ * them to an audit trail is the caller's job and is out of scope here.
  */
 
 /** The model that produced the generation. */
@@ -27,7 +27,7 @@ export interface ProvenanceModel {
 
 /** Summary of what the PII pipeline did on this generation's input/output. */
 export interface ProvenanceRedactionSummary {
-  /** Number of PII layers applied (e.g. 4 for `@protocolwealthos/pii-guard`). */
+  /** Number of PII-detection layers the caller's pipeline applied. */
   readonly layerCount: number;
   /** Count of distinct redactions made across all layers. */
   readonly redactedCount: number;
