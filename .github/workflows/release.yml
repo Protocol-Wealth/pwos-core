@@ -27,6 +27,7 @@ jobs:
   version-pr:
     name: Version PR
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # Do not run on the auto-generated changeset version-PR commits to avoid
     # an infinite loop when the bot's PR is merged back to main.
     if: github.repository == 'Protocol-Wealth/pwos-core'
