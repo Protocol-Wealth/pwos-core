@@ -1,21 +1,25 @@
 # Patent Non-Assertion Pledge
 
-Protocol Wealth, LLC ("PW") makes the following non-assertion pledge
-regarding patents it holds that cover the PWOS Core software:
+Patent pending (provisional applications filed).
 
-## Covered Patents
+Protocol Wealth, LLC ("PW") makes the following non-assertion pledge
+regarding any patents that may issue from the pending provisional
+application(s) listed below covering the PWOS Core software:
+
+## Covered Pending Applications
 
 1. **USPTO Application #64/034,215** (Filed April 9, 2026)
    "Compliance-First AI Operating System with Per-User PII Guard Pipeline
    and Immutable Audit Trail for SEC/FINRA-Regulated Financial Advisory Services"
-   Status: Patent Pending
+   Status: Patent pending (provisional applications filed)
 
 ## Pledge
 
-PW pledges not to assert any of the above-listed patents against any party
-for making, using, selling, offering for sale, importing, or distributing
-software that is released under an OSI-approved open source license, provided
-that such party does not assert patents against PW or its affiliates.
+PW pledges not to assert any patent issuing from the above-listed pending
+application(s) against any party for making, using, selling, offering for
+sale, importing, or distributing software that is released under an
+OSI-approved open source license, provided that such party does not assert
+patents against PW or its affiliates.
 
 ## Apache 2.0 Patent Grant
 
@@ -38,6 +42,7 @@ components, and all OIN members agree not to assert patents against PW.
 
 ## Intent
 
-These patents were filed defensively to establish formal prior art and prevent
-third parties from patenting these concepts and restricting their use by
-independent financial advisors, family offices, and the open source community.
+These provisional applications were filed defensively to establish formal
+prior art and prevent third parties from patenting these concepts and
+restricting their use by independent financial advisors, family offices,
+and the open source community.
